@@ -19,7 +19,7 @@ export function createHandler(store: Store, config: EdgeConfig): (request: Reque
       headers.set('Access-Control-Max-Age', '600');
       return new Response(null, { status: 204, headers });
     }
-    const path = new URL(request.url).pathname.replace(/^\/functions\/v1\/budget-api/, '');
+    const path = new URL(request.url).pathname.replace(/^(?:\/functions\/v1)?\/budget-api/, '');
     const body = async (): Promise<unknown> => {
       if (!request.headers.get('content-type')?.startsWith('application/json')) throw new SyntaxError('Expected JSON');
       const reader = request.body?.getReader(); if (!reader) throw new SyntaxError('Empty body');

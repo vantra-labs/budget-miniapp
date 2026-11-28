@@ -28,6 +28,7 @@ describe('Supabase edge authorization and contract', () => {
         method: body === undefined ? 'GET' : 'POST', headers: { origin: requestOrigin, 'Content-Type': 'application/json', 'X-Budget-Session': session }, body: body === undefined ? undefined : JSON.stringify(body),
       }));
       expect((await request('/state')).status).toBe(401);
+      expect((await handler(new Request('https://project.supabase.co/budget-api/health', { headers: { origin } }))).status).toBe(200);
       expect((await request('/session', { initData: signed() }, '', 'https://evil.test')).status).toBe(403);
       expect((await request('/session', { initData: '' })).status).toBe(401);
       expect((await request('/session', { initData: signed('999') })).status).toBe(401);

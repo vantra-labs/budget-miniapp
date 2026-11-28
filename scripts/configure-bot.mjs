@@ -12,9 +12,12 @@ const metadataOnly = process.argv.includes('--metadata-only');
 const expectedUsername = process.env.BOT_USERNAME;
 if (!expectedUsername) throw new Error('Set BOT_USERNAME to the approved bot username');
 let origin;
+let appUrl;
 if (!metadataOnly) {
   try { origin = new URL(process.env.APP_ORIGIN ?? ''); } catch { throw new Error('Set the deployed HTTPS APP_ORIGIN first'); }
   if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) throw new Error('APP_ORIGIN must be an HTTPS origin without a path, query, or credentials');
+  appUrl = new URL(process.env.APP_URL ?? origin.origin);
+  if (appUrl.origin !== origin.origin || appUrl.username || appUrl.password || appUrl.search || appUrl.hash) throw new Error('APP_URL must be on APP_ORIGIN without query or credentials');
 }
 async function call(method, body = {}) {
   let response;
@@ -32,9 +35,9 @@ await call('setMyDescription', { description: metadataOnly
   ? 'Личный бюджет в рублях: расходы, доходы, обязательные платежи, лимиты и накопления. Мини-приложение готовится к подключению.'
   : 'Личный бюджет в рублях. Записывай расходы и доходы, планируй обязательные платежи, следи за лимитами и накоплениями. Нажми «Открыть бюджет», чтобы войти в приложение.' });
 await call('setMyShortDescription', { short_description: 'Расходы, лимиты и накопления. Твой бюджет в рублях — внутри Telegram.' });
-if (origin) {
-  await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Открыть бюджет', web_app: { url: origin.origin } } });
+if (appUrl) {
+  await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Открыть бюджет', web_app: { url: appUrl.href } } });
   const menu = await call('getChatMenuButton');
-  if (menu?.type !== 'web_app' || menu.web_app?.url !== origin.origin) throw new Error('Telegram did not confirm the expected menu URL');
+  if (menu?.type !== 'web_app' || menu.web_app?.url !== appUrl.href) throw new Error('Telegram did not confirm the expected menu URL');
 }
 console.info(`Bot @${expectedUsername}: ${metadataOnly ? 'profile configured; HTTPS menu pending deployment' : 'profile and HTTPS menu verified'}`);
