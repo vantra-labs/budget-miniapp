@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-server
+data
+.env
+.env.*
+.git
+.unlazy
+.runtime
+tests
+*.png

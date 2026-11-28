@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-server/
+data/
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+.unlazy/
+.unlazy-hook-state.json
+.runtime/
+supabase/.temp/
+supabase/.branches/
