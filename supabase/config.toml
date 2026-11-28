@@ -4,3 +4,8 @@ project_id = "budget-in-balance"
 verify_jwt = false
 entrypoint = "./functions/budget-api/index.ts"
 import_map = "./functions/budget-api/deno.json"
+
+[functions.budget-bot]
+verify_jwt = false
+entrypoint = "./functions/budget-bot/index.ts"
+import_map = "./functions/budget-api/deno.json"
