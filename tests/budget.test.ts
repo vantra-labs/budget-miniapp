@@ -13,23 +13,43 @@ describe('money and dates', () => {
   });
 });
 describe('budget ledger', () => {
+  it('deducts obligations before day/week allocation and never charges payment twice', () => {
+    let state = setup(); const obligation = state.plans[0]?.obligations[0]; if (!obligation) throw new Error('fixture');
+    const before = periodStats(state, '2026-11', 'day', '2026-11-02');
+    expect(before).toMatchObject({ budget: 2000, expenses: 0, remaining: 2000 });
+    state = applyAction(state, { type: 'pay', month: '2026-11', obligationId: obligation.id, date: '2026-11-02', entryId: uuid() });
+    expect(periodStats(state, '2026-11', 'day', '2026-11-02')).toEqual(before);
+    expect(periodStats(state, '2026-11', 'week', '2026-11-02')).toMatchObject({ budget: 14000, expenses: 0, remaining: 14000 });
+    state = entry(state, 'expense', 500, '2026-11-02');
+    expect(periodStats(state, '2026-11', 'day', '2026-11-02').remaining).toBe(1500);
+    expect(monthStats(state, '2026-11')).toMatchObject({ expenses: 30500, spendingTotal: 500, remaining: 59500 });
+    const payment = state.entries.find(item => item.obligationId === obligation.id); if (!payment) throw new Error('fixture');
+    state = applyAction(state, { type: 'entry', entry: { ...payment, amount: 31000 } });
+    expect(monthStats(state, '2026-11').budget).toBe(59000);
+    state = applyAction(state, { type: 'deleteEntry', id: payment.id });
+    expect(monthStats(state, '2026-11')).toMatchObject({ budget: 60000, remaining: 59500, reserved: 30000 });
+  });
+  it('allows zero free budget but rejects obligations exceeding received income', () => {
+    expect(monthStats(setup('2026-11', 40000), '2026-11').budget).toBe(0);
+    expect(() => setup('2026-11', 39999)).toThrow('не хватает');
+  });
   it('reserves obligations without counting them as paid and pays them once', () => {
     let state = setup(); const obligation = state.plans[0]?.obligations[0]; if (!obligation) throw new Error('fixture');
-    expect(monthStats(state, '2026-11')).toMatchObject({ remaining: 90000, reserved: 30000, free: 60000 });
+    expect(monthStats(state, '2026-11')).toMatchObject({ budget: 60000, remaining: 60000, reserved: 30000, free: 60000 });
     state = applyAction(state, { type: 'pay', month: '2026-11', obligationId: obligation.id, date: '2026-11-02', entryId: uuid() });
     expect(monthStats(state, '2026-11')).toMatchObject({ remaining: 60000, reserved: 0, free: 60000 });
     expect(() => applyAction(state, { type: 'pay', month: '2026-11', obligationId: obligation.id, date: '2026-11-02', entryId: uuid() })).toThrow('уже');
     const payment = state.entries.find(e => e.obligationId === obligation.id); if (!payment) throw new Error('fixture');
     state = applyAction(state, { type: 'deleteEntry', id: payment.id });
-    expect(monthStats(state, '2026-11')).toMatchObject({ remaining: 90000, reserved: 30000 });
+    expect(monthStats(state, '2026-11')).toMatchObject({ remaining: 60000, reserved: 30000 });
   });
   it('handles additional income, overspending, updates and deletion', () => {
     let state = entry(setup(), 'expense', 120000);
-    expect(monthStats(state, '2026-11').remaining).toBe(-30000);
-    state = entry(state, 'income', 50000); expect(monthStats(state, '2026-11').remaining).toBe(20000);
+    expect(monthStats(state, '2026-11').remaining).toBe(-60000);
+    state = entry(state, 'income', 50000); expect(monthStats(state, '2026-11').remaining).toBe(-10000);
     const expense = state.entries.find(item => item.kind === 'expense'); if (!expense) throw new Error('fixture');
-    state = applyAction(state, { type: 'entry', entry: { ...expense, amount: 10000 } }); expect(monthStats(state, '2026-11').remaining).toBe(130000);
-    state = applyAction(state, { type: 'deleteEntry', id: expense.id }); expect(monthStats(state, '2026-11').remaining).toBe(140000);
+    state = applyAction(state, { type: 'entry', entry: { ...expense, amount: 10000 } }); expect(monthStats(state, '2026-11').remaining).toBe(100000);
+    state = applyAction(state, { type: 'deleteEntry', id: expense.id }); expect(monthStats(state, '2026-11').remaining).toBe(110000);
   });
   it('keeps accumulated savings across months and forbids negative balances', () => {
     let state = setup(); state = entry(state, 'saving', 5000);

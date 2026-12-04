@@ -74,10 +74,13 @@ export function monthStats(state: BudgetState, month: string) {
   const total = (kind: Entry['kind']): number => entries.filter(entry => entry.kind === kind).reduce((sum, entry) => sum + entry.amount, 0);
   const opening = plan?.carryover ? state.entries.filter(entry => entry.date.slice(0, 7) < month).reduce((sum, entry) => sum + flow(entry), 0) : 0;
   const income = total('income'), expenses = total('expense'), savings = total('saving') - total('withdrawal');
-  const budget = income + opening - savings;
+  const spending = entries.filter(entry => entry.kind === 'expense' && entry.obligationId === null);
+  const spendingTotal = spending.reduce((sum, entry) => sum + entry.amount, 0);
   const unpaid = (plan?.obligations ?? []).filter(item => !entries.some(entry => entry.obligationId === item.id));
   const reserved = unpaid.reduce((sum, item) => sum + item.amount, 0);
-  return { plan, entries, income, expenses, savings, opening, budget, remaining: budget - expenses, unpaid, reserved, free: budget - expenses - reserved };
+  const obligations = reserved + entries.filter(entry => entry.kind === 'expense' && entry.obligationId !== null).reduce((sum, entry) => sum + entry.amount, 0);
+  const budget = income + opening - savings - obligations;
+  return { plan, entries, spending, spendingTotal, obligations, income, expenses, savings, opening, budget, remaining: budget - spendingTotal, unpaid, reserved, free: budget - spendingTotal };
 }
 export function periodStats(state: BudgetState, month: string, period: Period, today: string) {
   const stats = monthStats(state, month), days = daysInMonth(month);
@@ -89,7 +92,7 @@ export function periodStats(state: BudgetState, month: string, period: Period, t
   // Integer allocation distributes remainder kopecks across the first days of the month.
   const base = Math.floor(stats.budget / days), remainder = stats.budget - base * days;
   const budget = base * (end - start + 1) + Math.max(0, Math.min(end, remainder) - Math.min(start - 1, remainder));
-  const expenses = stats.entries.filter(entry => entry.kind === 'expense' && Number(entry.date.slice(8, 10)) >= start && Number(entry.date.slice(8, 10)) <= end).reduce((sum, entry) => sum + entry.amount, 0);
+  const expenses = stats.spending.filter(entry => Number(entry.date.slice(8, 10)) >= start && Number(entry.date.slice(8, 10)) <= end).reduce((sum, entry) => sum + entry.amount, 0);
   const daysLeft = today.startsWith(month) ? days - day + 1 : days;
   return { budget, expenses, remaining: budget - expenses, start, end, daysLeft, safeDaily: Math.floor(stats.free / daysLeft) };
 }
@@ -116,7 +119,7 @@ export function applyAction(previous: BudgetState, action: Action): BudgetState 
     state.entries.push({ id: crypto.randomUUID(), kind: 'income', amount: income, date, categoryId: null, obligationId: null, note: 'Бюджет месяца' });
     if (savings > 0) state.entries.push({ id: crypto.randomUUID(), kind: 'saving', amount: savings, date, categoryId: null, obligationId: null, note: 'Отложено в начале месяца' });
     checkPlan(plan);
-    ensure(monthStats(state, plan.month).reserved <= monthStats(state, plan.month).remaining, 'Дохода не хватает на обязательные платежи и накопления');
+    ensure(monthStats(state, plan.month).remaining >= 0, 'Дохода не хватает на обязательные платежи и накопления');
   } else if (action.type === 'category') {
     ensure(state.categories.length < 60, 'Можно создать до 60 категорий');
     ensure(!state.categories.some(item => item.id === action.category.id || item.name.toLocaleLowerCase('ru') === action.category.name.toLocaleLowerCase('ru')), 'Такая категория уже есть');

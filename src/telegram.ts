@@ -1,5 +1,8 @@
 interface TelegramApp {
   initData: string;
+  viewportHeight: number;
+  onEvent(event: 'viewportChanged', callback: () => void): void;
+  offEvent(event: 'viewportChanged', callback: () => void): void;
   ready(): void;
   expand(): void;
   isVersionAtLeast(version: string): boolean;
